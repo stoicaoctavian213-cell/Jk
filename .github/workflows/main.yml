@@ -85,10 +85,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Installs cmdline-tools and accepts all SDK licenses, so Gradle can download
-      # compileSdk 36 / build-tools on its own if the runner image does not have them yet.
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # The runner image already ships the Android SDK (ANDROID_HOME). We only accept the
+      # licenses so Gradle can download compileSdk / build-tools on its own if they are missing.
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          [ -z "$SDKMANAGER" ] && SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort | tail -n 1)"
+          echo "sdkmanager: $SDKMANAGER"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null || true
+          fi
+          echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" > "${{ steps.project.outputs.dir }}/local.properties"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
